@@ -1,0 +1,71 @@
+---
+title: Running in the hub
+description: How Gmail Organizer is built by Cobranch and runs as a Kubernetes Job in the hub, in place of GitHub Actions, GHCR and Cloud Run.
+---
+
+**Decision** (owner, 2026-12-30, [KFIRS-974](https://cobranch.app/kfirs/issues/KFIRS-974)): the source moves from GitHub's `arikkfir-org/gmail-organizer` to `kfirs/gmail-organizer` on cobranch.app, and the program runs as a Job in the hub.
+
+## Context
+
+Gmail Organizer copies one Gmail account's mail into another: a program that starts, copies and exits. It had a Terraform root of its own for that, with a Cloud Run job, a proxy for GHCR's images, an identity for GitHub Actions and the accounts' passwords. The hub already runs containers, and Cobranch already builds and delivers them, so none of it is needed.
+
+## Design
+
+```mermaid
+flowchart LR
+  B["Branch"] -->|"jobs test and build"| Q["Merge queue"]
+  Q -->|"main moves"| D["Delivery to production"]
+  D -->|"root worker"| AR[("Artifact Registry<br/>gmail-organizer:abc1234")]
+  D -->|"root jobs, after worker"| NS
+  subgraph NS["Hub, namespace gmail-organizer"]
+    H["Job help-abc1234<br/>runs --help"]
+    C["CronJob copy<br/>suspended"]
+  end
+  AR -->|"pulled by the nodes"| H
+  AR -.-> C
+  P["A person"] -.->|"starts a copy"| C
+  S["Secret gmail-accounts<br/>doesn't exist yet"] -.-> C
+```
+
+| Part | What it does |
+| --- | --- |
+| Job `build` | Builds the image with kaniko and keeps it as an artifact. It pushes nothing |
+| Root `worker` | Copies that image to Artifact Registry, tagged with the commit's short SHA |
+| Root `jobs` | Applies `deploy/` to namespace `gmail-organizer`, which Cobranch makes |
+| Job `help-<commit>` | Runs the image with `--help`. It connects to nothing. If it fails, so does the delivery |
+| CronJob `copy` | Holds the copy's pod, suspended. A person starts it |
+
+`kfirs/infra` holds the registry, who may write to it and read it, and the leave to deliver into the hub ([the Terraform roots](https://cobranch.app/kfirs/infra/blob/main/docs/terraform/gcp.mdx)).
+
+### Starting a copy
+
+No account's credentials are in the hub, so a copy can't start today. It takes a Secret `gmail-accounts` in the namespace, with the four required variables that `--help` lists, synced from Secret Manager by External Secrets Operator. Then:
+
+```sh
+kubectl --namespace gmail-organizer create job --from=cronjob/copy copy-1
+```
+
+## Decisions
+
+- **Proven by `--help`, not by a copy** (owner, 2026-12-30). A real copy, however small, reads and changes real mailboxes, a risk that isn't worth what it would prove. `--help` proves that the image builds, publishes, pulls and runs.
+- **A suspended CronJob, not a Job.** A Job runs when it is applied, so each delivery would start a copy. A suspended CronJob never starts by itself, and `kubectl create job --from` starts it.
+- **Not a Cobranch job.** A run of one may take 24 hours at most, which a large mailbox may exceed, and its logs would be as public as the repository.
+- **Any argument but `--help` is refused**, so a mistyped one never starts a copy.
+- **Pool `ci`**, whose Spot nodes start on demand. A node that is taken away ends the copy, and the next one passes over what is already there.
+
+## Security and failure modes
+
+- The pods run as a user other than root, with a read-only file system, no capabilities and no Kubernetes token.
+- Whoever may merge into `main` decides what runs in the namespace, and so could read `gmail-accounts` once it exists.
+- An app password opens a whole mailbox. Set the Secret up for a copy, and revoke the passwords after it.
+- `DRY_RUN` logs messages, contents included. Don't use it in the hub, whose logs are kept ([KFIRS-975](https://cobranch.app/kfirs/issues/KFIRS-975)).
+
+## Rollout
+
+`kfirs/infra`'s part ships first: without it the delivery can't publish. GitHub's `arikkfir/gmail-organizer` then becomes a read-only mirror, and `arikkfir-org/gmail-organizer` is deleted.
+
+What the old Terraform root made isn't touched by this: the owner deletes what is left of it by hand.
+
+## Open questions
+
+- Whether a copy ever runs in the hub, and between which accounts.

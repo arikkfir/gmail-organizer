@@ -47,5 +47,3 @@ debug/
 /bin/
 /dist/
 
-.gemini/
-gha-creds-*.json

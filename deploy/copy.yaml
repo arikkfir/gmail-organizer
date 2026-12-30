@@ -1,0 +1,39 @@
+# Copies the mail when a person starts it, never by itself: it is suspended, so its schedule never comes. Without
+# Secret gmail-accounts, which nothing creates, its pod can't start either.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: copy
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      # A copy that failed is a person's to look at before it runs again.
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector: {kfirs.com/pool: ci}
+          tolerations:
+            - {key: kfirs.com/pool, operator: Equal, value: ci, effect: NoSchedule}
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: worker
+              image: me-west1-docker.pkg.dev/arikkfir/gmail-organizer/gmail-organizer:${commit.short}
+              envFrom:
+                - secretRef: {name: gmail-accounts}
+              env:
+                - {name: JSON_LOGGING, value: "true"}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              # A guess, as no copy has run in the hub: ten workers each hold a message of up to 25 MB, twice over.
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 1Gi}

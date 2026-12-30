@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"strings"
 
-	"github.com/arikkfir-org/gmail-organizer/internal/otel"
-	"github.com/arikkfir-org/gmail-organizer/internal/util"
+	"cobranch.app/kfirs/gmail-organizer/internal/otel"
+	"cobranch.app/kfirs/gmail-organizer/internal/util"
 )
 
 func runJob() int {
@@ -61,5 +61,5 @@ func runJob() int {
 }
 
 func main() {
-	os.Exit(runJob())
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, runJob))
 }

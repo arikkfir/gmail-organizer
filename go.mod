@@ -1,4 +1,4 @@
-module github.com/arikkfir-org/gmail-organizer
+module cobranch.app/kfirs/gmail-organizer
 
 go 1.25.1
 

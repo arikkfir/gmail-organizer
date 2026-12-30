@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/arikkfir-org/gmail-organizer/internal/gcp"
-	"github.com/arikkfir-org/gmail-organizer/internal/metrics"
+	"cobranch.app/kfirs/gmail-organizer/internal/gcp"
+	"cobranch.app/kfirs/gmail-organizer/internal/metrics"
 	"github.com/emersion/go-imap"
 	"go.opentelemetry.io/otel"
 )

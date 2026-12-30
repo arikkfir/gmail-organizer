@@ -3,6 +3,7 @@ package otel
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -16,9 +17,14 @@ import (
 
 // InitOtelProvider initializes and registers global TracerProvider and MeterProvider.
 // It sets up OTLP exporters that send telemetry to the endpoint specified
-// by the OTEL_EXPORTER_OTLP_ENDPOINT environment variable.
+// by the OTEL_EXPORTER_OTLP_ENDPOINT environment variable, and sends none without it.
 // The returned function should be deferred to shut down the providers gracefully.
 func InitOtelProvider(ctx context.Context, serviceName string) (func(), error) {
+	// The exporters would otherwise default to a collector on localhost, and log each failure to reach it.
+	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" {
+		return func() {}, nil
+	}
+
 	res, err := resource.New(ctx,
 		resource.WithAttributes(
 			semconv.ServiceNameKey.String(serviceName),
