@@ -1,8 +1,7 @@
-.github
-.idea
-.infra
-.aiignore
+.git
 .env
+deploy
+docs
 *.md
-*.Dockerfile
-LICENSE
+cobranch.yaml
+Dockerfile

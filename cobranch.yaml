@@ -1,0 +1,89 @@
+# Gmail Organizer's branch checks and delivery on cobranch.app, where its source lives
+# (docs/gmail-organizer/designs/running-in-the-hub.mdx).
+branches:
+  main:
+    requires:
+      annotations: [test, build]
+      reviews: {approvals: 1}
+      linkedIssue: true
+jobs:
+  test:
+    on:
+      # Not main: the merge queue already tested the commit main moves to.
+      push:
+        branches: ["**", "!main"]
+    pod:
+      containers:
+        - name: test
+          image: docker.io/library/golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
+          command:
+            - sh
+            - -euc
+            - |
+              unformatted_paths=$(gofmt -l .)
+              if [ -n "$unformatted_paths" ]; then
+                echo "gofmt would change: $unformatted_paths" >&2
+                exit 1
+              fi
+              go vet ./...
+              go test -race ./...
+          env:
+            # Go keeps its caches under the home directory.
+            - {name: HOME, value: /tmp}
+            - {name: GOPATH, value: /tmp/go}
+            # The checkout belongs to another user, so Git refuses to tell Go its commit.
+            - {name: GOFLAGS, value: -buildvcs=false}
+          resources:
+            requests: {cpu: "2", memory: 1Gi}
+            limits: {memory: 3Gi}
+    timeout: 15m
+  # Builds the image and keeps it as an artifact, an OCI image layout. Pushes nothing and holds no credential.
+  build:
+    on:
+      # Not main: production publishes the image the merge queue built.
+      push:
+        branches: ["**", "!main"]
+    artifacts:
+      - {source: /image, size: 256Mi}
+    pod:
+      containers:
+        - name: kaniko
+          image: gcr.io/kaniko-project/executor:v1.23.2@sha256:9e69fd4330ec887829c780f5126dd80edc663df6def362cd22e79bcdf00ac53f
+          args: [--context=dir:///workspace, --no-push, --oci-layout-path=/image]
+          # kaniko unpacks the base images' files as root, with their owners.
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            capabilities: {add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]}
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 4Gi}
+    timeout: 20m
+delivery:
+  roots:
+    image:
+      # The image of a commit of main, tagged with its short SHA.
+      worker:
+        source: {artifact: image}
+        repository: gmail-organizer
+        tags: ["${commit.short}"]
+        environments: [production]
+    kustomize:
+      jobs:
+        path: deploy
+        substitute: true
+        dependsOn: [worker]
+        environments: [production]
+  environments:
+    production:
+      branches: [main]
+      kubernetes: {namespace: gmail-organizer}
+      image:
+        registry: me-west1-docker.pkg.dev/arikkfir/gmail-organizer
+        credentials:
+          username: oauth2accesstoken
+          idToken:
+            audience: //iam.googleapis.com/projects/8909046976/locations/global/workloadIdentityPools/cobranch-kfirs/providers/cobranch
+            exchange:
+              url: https://sts.googleapis.com/v1/token
+              scope: https://www.googleapis.com/auth/cloud-platform

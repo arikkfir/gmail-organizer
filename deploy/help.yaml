@@ -1,0 +1,30 @@
+# Runs the delivered image with --help, which connects to nothing, so a delivery succeeds only when the hub can pull
+# the image and run it. Named after the commit, since a Job's pod can't change: each delivery replaces the last one's.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: help-${commit.short}
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kfirs.com/pool: ci}
+      tolerations:
+        - {key: kfirs.com/pool, operator: Equal, value: ci, effect: NoSchedule}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: me-west1-docker.pkg.dev/arikkfir/gmail-organizer/gmail-organizer:${commit.short}
+          args: [--help]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
