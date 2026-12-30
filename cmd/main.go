@@ -8,8 +8,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/arikkfir-org/gmail-organizer/internal/otel"
-	"github.com/arikkfir-org/gmail-organizer/internal/util"
+	"cobranch.app/kfirs/gmail-organizer/internal/otel"
+	"cobranch.app/kfirs/gmail-organizer/internal/util"
 )
 
 func runJob() int {
