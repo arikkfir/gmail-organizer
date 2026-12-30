@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/signal"
 	"strings"
-	"syscall"
 
 	"cobranch.app/kfirs/gmail-organizer/internal/otel"
 	"cobranch.app/kfirs/gmail-organizer/internal/util"
@@ -14,7 +13,7 @@ import (
 
 func runJob() int {
 	// Create context that cancels on SIGINT and SIGTERM
-	ctx, cancelCtx := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, cancelCtx := signal.NotifyContext(context.Background(), os.Interrupt, os.Kill)
 	defer cancelCtx()
 
 	// Create job

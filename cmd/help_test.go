@@ -16,8 +16,7 @@ func TestRun(t *testing.T) {
 		wantStderr   string
 	}{
 		{name: "no arguments copy", wantExitCode: copyExitCode},
-		{name: "long help", args: []string{"--help"}, wantStdout: helpText},
-		{name: "short help", args: []string{"-h"}, wantStdout: helpText},
+		{name: "help", args: []string{"--help"}, wantStdout: helpText},
 		{name: "mistyped help", args: []string{"--hlep"}, wantExitCode: 2, wantStderr: `unexpected arguments: ["--hlep"]`},
 		{name: "help among others", args: []string{"--help", "now"}, wantExitCode: 2, wantStderr: "unexpected arguments"},
 	}
@@ -38,7 +37,7 @@ func TestRun(t *testing.T) {
 			if stdout.String() != tt.wantStdout {
 				t.Errorf("stdout = %q, want %q", stdout.String(), tt.wantStdout)
 			}
-			if !strings.Contains(stderr.String(), tt.wantStderr) {
+			if !strings.Contains(stderr.String(), tt.wantStderr) || (tt.wantStderr == "" && stderr.Len() > 0) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tt.wantStderr)
 			}
 		})

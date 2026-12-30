@@ -19,11 +19,11 @@ Required environment variables:
 
 Optional environment variables:
   MAX_EMAILS     Copy at most this many messages; all of them by default
-  DRY_RUN        Any value logs what a copy would change in messages, contents included, instead of changing them
+  DRY_RUN        true logs what a copy would change in messages, contents included, instead of changing them
   LOG_LEVEL      TRACE, DEBUG, INFO, WARN or ERROR; INFO by default
   JSON_LOGGING   true logs JSON instead of text
   OTEL_EXPORTER_OTLP_ENDPOINT
-                 Where traces and metrics go
+                 Where traces and metrics go; nowhere by default
 `
 
 // run is the program's command line: it starts a copy only when given no arguments, so a mistyped one never does.
@@ -31,7 +31,7 @@ func run(args []string, stdout, stderr io.Writer, runCopy func() int) int {
 	if len(args) == 0 {
 		return runCopy()
 	}
-	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+	if len(args) == 1 && args[0] == "--help" {
 		if _, err := io.WriteString(stdout, helpText); err != nil {
 			return 1
 		}
